@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   Lock,
   AlertCircle,
   ArrowRight,
+  Home,
 } from "lucide-react";
 
 export default function RegisterPage() {
@@ -22,6 +23,17 @@ export default function RegisterPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+
+  // Auto-redirect jika sudah ada session login
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    if (token) {
+      router.replace("/dashboard");
+    } else {
+      setIsCheckingSession(false);
+    }
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,15 +67,32 @@ export default function RegisterPage() {
     }
   };
 
+  // Hindari flicker tampilan register saat sedang mengecek session
+  if (isCheckingSession) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
+        Mengecek sesi...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
         <div className="text-center space-y-2">
           <Link
             href="/"
-            className="inline-flex p-3 bg-primary text-primary-foreground rounded-xl mb-2 hover:opacity-90 transition-opacity cursor-pointer"
+            className="group relative p-3 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md"
+            title="Kembali ke Beranda"
           >
-            <ShieldCheck size={28} />
+            <ShieldCheck
+              size={28}
+              className="transition-all duration-300 ease-in-out group-hover:opacity-0 group-hover:scale-75 group-hover:-rotate-12"
+            />
+            <Home
+              size={28}
+              className="absolute transition-all duration-300 ease-in-out opacity-0 scale-75 rotate-12 group-hover:opacity-100 group-hover:scale-100 group-hover:rotate-0"
+            />
           </Link>
           <h1 className="text-2xl font-bold tracking-tight">
             Buat Akun SecureAuth

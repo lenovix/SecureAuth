@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -5,17 +8,40 @@ import {
   QrCode,
   Lock,
   ArrowRight,
-  ShieldAlert,
+  LayoutDashboard,
+  LogIn,
   CheckCircle,
   Code2,
+  Globe,
+  Heart,
 } from "lucide-react";
 
 export default function HomePage() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isChecking, setIsChecking] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    if (token) {
+      setIsLoggedIn(true);
+    }
+    setIsChecking(false);
+  }, []);
+
+  // Tampilkan loading hanya saat proses verifikasi token awal berjalan
+  if (isChecking) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
+        Mengecek sesi...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Navigation Bar */}
-      <header className="border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <header className="border-b border-border p-4">
+        <div className="max-w-5xl mx-auto flex items-center justify-between">
           <Link
             href="/"
             className="flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer w-fit"
@@ -26,19 +52,31 @@ export default function HomePage() {
             <span className="font-bold text-lg tracking-tight">SecureAuth</span>
           </Link>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="px-4 py-2 text-sm font-medium hover:text-primary transition-colors"
-            >
-              Masuk
-            </Link>
-            <Link
-              href="/register"
-              className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 rounded-lg transition-all"
-            >
-              Mulai Demo
-            </Link>
+          {/* Dynamic Button berdasarkan Status Login */}
+          <div>
+            {isLoggedIn ? (
+              <Link
+                href="/dashboard"
+                className="px-4 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:opacity-90 transition-all flex items-center gap-1.5"
+              >
+                <LayoutDashboard size={14} /> Dashboard Saya
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/login"
+                  className="px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-lg hover:opacity-90 transition-all flex items-center gap-1"
+                >
+                  <LogIn size={14} /> Masuk
+                </Link>
+                <Link
+                  href="/register"
+                  className="px-3 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:opacity-90 transition-all"
+                >
+                  Daftar
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -62,20 +100,22 @@ export default function HomePage() {
             pengelolaan Kode Cadangan terenkripsi.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-            <Link
-              href="/register"
-              className="w-full sm:w-auto px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-md"
-            >
-              Coba Registrasi & Setup MFA
-              <ArrowRight size={18} />
-            </Link>
-            <Link
-              href="/login"
-              className="w-full sm:w-auto px-6 py-3 bg-secondary text-secondary-foreground font-semibold rounded-lg hover:bg-secondary/80 transition-all border border-border flex items-center justify-center gap-2"
-            >
-              Demo Verifikasi Login
-            </Link>
+          <div className="pt-4">
+            {isLoggedIn ? (
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold text-sm rounded-xl hover:opacity-90 transition-all"
+              >
+                Buka Dashboard Akun
+              </Link>
+            ) : (
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold text-sm rounded-xl hover:opacity-90 transition-all"
+              >
+                Mulai Sekarang
+              </Link>
+            )}
           </div>
         </div>
 
@@ -148,28 +188,36 @@ export default function HomePage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border py-8 bg-card/30">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
-          <p>© SecureAuth - Proyek Portofolio Autentikasi.</p>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/mfa/setup"
-              className="hover:text-foreground transition-colors"
-            >
-              Setup MFA
-            </Link>
-            <Link
-              href="/mfa/verify"
-              className="hover:text-foreground transition-colors"
-            >
-              Verifikasi
-            </Link>
-            <Link
-              href="/dashboard"
-              className="hover:text-foreground transition-colors"
-            >
-              Dashboard
-            </Link>
+      <footer className="border-t border-border bg-card/40 mt-auto">
+        <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+          {/* Main Footer Row */}
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            {/* Brand & Tagline */}
+            <div className="flex flex-col items-center md:items-start gap-1 text-center md:text-left">
+              <Link
+                href="/"
+                className="flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer w-fit"
+              >
+                <div className="p-1.5 bg-primary text-primary-foreground rounded-lg">
+                  <ShieldCheck size={18} />
+                </div>
+                <span className="font-bold text-base tracking-tight text-foreground">
+                  SecureAuth
+                </span>
+              </Link>
+              <p className="text-xs text-muted-foreground max-w-sm">
+                Sistem autentikasi terenkripsi end-to-end berbasis Node.js,
+                Next.js, & MFA TOTP.
+              </p>
+            </div>
+
+            {/* Quick Links */}
+            <div className="flex items-center gap-6 text-xs font-medium text-muted-foreground">
+              <p>
+                © {new Date().getFullYear()} SecureAuth. Proyek Portofolio
+                Keamanan Web.
+              </p>
+            </div>
           </div>
         </div>
       </footer>

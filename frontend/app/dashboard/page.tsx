@@ -15,7 +15,9 @@ import {
   Calendar,
   AlertCircle,
   Download,
+  Home,
 } from "lucide-react";
+import Link from "next/link";
 
 interface UserProfile {
   id: string;
@@ -74,7 +76,7 @@ export default function DashboardPage() {
   const handleLogout = () => {
     localStorage.clear();
     sessionStorage.clear();
-    router.push("/login");
+    router.push("/");
   };
 
   const handleRegenerateBackupCodes = async () => {
@@ -177,9 +179,20 @@ export default function DashboardPage() {
         {/* Header Dashboard */}
         <div className="flex items-center justify-between bg-card border border-border p-6 rounded-xl shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-primary text-primary-foreground rounded-xl">
-              <ShieldCheck size={28} />
-            </div>
+            <Link
+              href="/"
+              className="group relative p-3 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md"
+              title="Kembali ke Beranda"
+            >
+              <ShieldCheck
+                size={28}
+                className="transition-all duration-300 ease-in-out group-hover:opacity-0 group-hover:scale-75 group-hover:-rotate-12"
+              />
+              <Home
+                size={28}
+                className="absolute transition-all duration-300 ease-in-out opacity-0 scale-75 rotate-12 group-hover:opacity-100 group-hover:scale-100 group-hover:rotate-0"
+              />
+            </Link>
             <div>
               <h1 className="text-xl font-bold tracking-tight">
                 SecureAuth Dashboard

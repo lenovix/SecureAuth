@@ -13,6 +13,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
 
 export default function MFASetupPage() {
@@ -22,7 +23,7 @@ export default function MFASetupPage() {
   const [secret, setSecret] = useState<string>("");
   const [verificationCode, setVerificationCode] = useState<string>("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
-
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -33,8 +34,9 @@ export default function MFASetupPage() {
     const fetchMfaSetup = async () => {
       const token = localStorage.getItem("accessToken");
       if (!token) {
-        router.push("/login");
-        return;
+        router.replace("/login");
+      } else {
+        setIsCheckingSession(false);
       }
 
       try {
@@ -103,6 +105,14 @@ export default function MFASetupPage() {
     setTimeout(() => setCopiedSecret(false), 2000);
   };
 
+  if (isCheckingSession) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
+        Mengecek sesi...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
@@ -110,9 +120,20 @@ export default function MFASetupPage() {
         {step === 1 && (
           <>
             <div className="text-center space-y-2">
-              <div className="inline-flex p-3 bg-primary text-primary-foreground rounded-xl mb-1">
-                <QrCode size={28} />
-              </div>
+              <Link
+                href="/login"
+                className="group relative p-3 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md mb-1"
+                title="Kembali ke Beranda"
+              >
+                <QrCode
+                  size={28}
+                  className="transition-all duration-300 ease-in-out group-hover:opacity-0 group-hover:scale-75 group-hover:-rotate-12"
+                />
+                <ArrowLeft
+                  size={28}
+                  className="absolute transition-all duration-300 ease-in-out opacity-0 scale-75 rotate-12 group-hover:opacity-100 group-hover:scale-100 group-hover:rotate-0"
+                />
+              </Link>
               <h1 className="text-2xl font-bold tracking-tight">
                 Setup Authenticator
               </h1>
