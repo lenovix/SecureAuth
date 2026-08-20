@@ -16,12 +16,15 @@ export default function HomePage() {
       {/* Navigation Bar */}
       <header className="border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <Link
+            href="/"
+            className="flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer w-fit"
+          >
             <div className="p-2 bg-primary text-primary-foreground rounded-lg">
               <ShieldCheck size={20} />
             </div>
             <span className="font-bold text-lg tracking-tight">SecureAuth</span>
-          </div>
+          </Link>
 
           <div className="flex items-center gap-3">
             <Link

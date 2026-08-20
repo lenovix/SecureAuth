@@ -58,9 +58,12 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 bg-primary text-primary-foreground rounded-xl mb-2">
+          <Link
+            href="/"
+            className="inline-flex p-3 bg-primary text-primary-foreground rounded-xl mb-2 hover:opacity-90 transition-opacity cursor-pointer"
+          >
             <ShieldCheck size={28} />
-          </div>
+          </Link>
           <h1 className="text-2xl font-bold tracking-tight">
             Selamat Datang Kembali
           </h1>
