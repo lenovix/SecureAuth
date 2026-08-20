@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import { prisma } from "./lib/prisma";
 import authRoutes from "./routes/auth.route";
 import mfaRoutes from "./routes/mfa.route";
+import userRoutes from "./routes/user.route";
 
 dotenv.config();
 
@@ -18,6 +19,7 @@ app.use(express.json());
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/mfa", mfaRoutes);
+app.use("/api/user", userRoutes);
 
 // Health Check & Test DB Connection
 app.get("/api/health", async (req: Request, res: Response) => {

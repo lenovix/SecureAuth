@@ -1,11 +1,13 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import speakeasy from "speakeasy";
 import QRCode from "qrcode";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { encrypt } from "../lib/crypto";
+import { decrypt } from "../lib/crypto";
 import { prisma } from "../lib/prisma";
+import { verifyTempToken, signAccessToken } from "../lib/jwt";
 
 /**
  * POST /api/mfa/setup
@@ -77,7 +79,7 @@ export async function enableMfaHandler(
       secret,
       encoding: "base32",
       token,
-      window: 1, // Toleransi perbedaan waktu ±30 detik
+      window: 2, // window: 1 ~ ±30 detik
     });
 
     if (!isVerified) {
@@ -144,5 +146,253 @@ export async function enableMfaHandler(
   } catch (error) {
     console.error("Enable MFA Error:", error);
     res.status(500).json({ error: "Gagal mengaktifkan MFA." });
+  }
+}
+
+/**
+ * POST /api/mfa/verify-login
+ * Memverifikasi 6-digit kode TOTP menggunakan tempToken
+ */
+export async function verifyLoginMfaHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    const { tempToken, code } = req.body;
+
+    if (!tempToken || !code) {
+      res
+        .status(400)
+        .json({ error: "TempToken dan kode verifikasi wajib diisi." });
+      return;
+    }
+
+    // 1. Verifikasi TempToken
+    let decoded;
+    try {
+      decoded = verifyTempToken(tempToken);
+    } catch {
+      res.status(401).json({
+        error: "Sesi sementara telah kadaluarsa. Silakan login kembali.",
+      });
+      return;
+    }
+
+    // 2. Ambil MFA Secret terenkripsi dari DB
+    const mfaSecret = await prisma.mfaSecret.findUnique({
+      where: { userId: decoded.userId },
+    });
+
+    if (!mfaSecret) {
+      res
+        .status(400)
+        .json({ error: "MFA belum dikonfigurasi untuk akun ini." });
+      return;
+    }
+
+    // 3. Dekripsi secret menggunakan AES-256-GCM helper
+    const rawSecret = decrypt(
+      mfaSecret.encryptedSecret,
+      mfaSecret.iv,
+      mfaSecret.authTag,
+    );
+
+    // 4. Validasi TOTP Code
+    const isVerified = speakeasy.totp.verify({
+      secret: rawSecret,
+      encoding: "base32",
+      token: code,
+      window: 2,
+    });
+
+    if (!isVerified) {
+      res.status(400).json({ error: "Kode MFA tidak valid atau kadaluarsa." });
+      return;
+    }
+
+    // 5. Ambil data user & terbitkan Full AccessToken
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { id: true, name: true, email: true, mfaEnabled: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "User tidak ditemukan." });
+      return;
+    }
+
+    const accessToken = signAccessToken({
+      userId: user.id,
+      email: user.email,
+    });
+
+    res.status(200).json({
+      message: "Verifikasi MFA berhasil.",
+      accessToken,
+      user,
+    });
+  } catch (error) {
+    console.error("Verify Login MFA Error:", error);
+    res.status(500).json({ error: "Gagal memverifikasi kode MFA." });
+  }
+}
+
+/**
+ * POST /api/mfa/verify-backup
+ * Memverifikasi 1 buah Backup Code, tandai isUsed = true, lalu terbitkan AccessToken
+ */
+export async function verifyBackupCodeHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    const { tempToken, backupCode } = req.body;
+
+    if (!tempToken || !backupCode) {
+      res.status(400).json({ error: "TempToken dan Backup Code wajib diisi." });
+      return;
+    }
+
+    // 1. Verifikasi TempToken
+    let decoded;
+    try {
+      decoded = verifyTempToken(tempToken);
+    } catch {
+      res.status(401).json({
+        error: "Sesi sementara telah kadaluarsa. Silakan login kembali.",
+      });
+      return;
+    }
+
+    // 2. Ambil semua Backup Code milik user yang BELUM terpakai
+    const unusedBackupCodes = await prisma.backupCode.findMany({
+      where: {
+        userId: decoded.userId,
+        isUsed: false,
+      },
+    });
+
+    if (unusedBackupCodes.length === 0) {
+      res
+        .status(400)
+        .json({ error: "Tidak ada Backup Code aktif yang tersedia." });
+      return;
+    }
+
+    // 3. Cari dan bandingkan hash kode cadangan
+    const cleanedCode = backupCode.trim().toUpperCase();
+    let matchedCodeRecord = null;
+
+    for (const record of unusedBackupCodes) {
+      const isMatch = await bcrypt.compare(cleanedCode, record.codeHash);
+      if (isMatch) {
+        matchedCodeRecord = record;
+        break;
+      }
+    }
+
+    if (!matchedCodeRecord) {
+      res
+        .status(400)
+        .json({ error: "Backup Code tidak valid atau sudah digunakan." });
+      return;
+    }
+
+    // 4. Tandai Backup Code yang dicocokkan sebagai terpakai (isUsed = true)
+    await prisma.backupCode.update({
+      where: { id: matchedCodeRecord.id },
+      data: { isUsed: true },
+    });
+
+    // 5. Ambil data user & terbitkan Full AccessToken
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { id: true, name: true, email: true, mfaEnabled: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "User tidak ditemukan." });
+      return;
+    }
+
+    const accessToken = signAccessToken({
+      userId: user.id,
+      email: user.email,
+    });
+
+    res.status(200).json({
+      message: "Verifikasi Backup Code berhasil.",
+      accessToken,
+      user,
+    });
+  } catch (error) {
+    console.error("Verify Backup Code Error:", error);
+    res.status(500).json({ error: "Gagal memverifikasi Backup Code." });
+  }
+}
+
+/**
+ * POST /api/mfa/generate-backup-codes
+ * Membuat ulang 6 buah Backup Codes baru & menghapus yang lama
+ */
+export async function generateBackupCodesHandler(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  try {
+    const userId = req.user?.userId;
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    // Pastikan user sudah mengaktifkan MFA
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { mfaEnabled: true },
+    });
+
+    if (!user || !user.mfaEnabled) {
+      res.status(400).json({
+        error:
+          "MFA belum diaktifkan. Aktifkan MFA terlebih dahulu untuk membuat Backup Codes.",
+      });
+      return;
+    }
+
+    // Generate 6 kode baru (Format: XXXX-XXXX)
+    const rawBackupCodes: string[] = [];
+    const backupCodeHashes: string[] = [];
+
+    for (let i = 0; i < 6; i++) {
+      const code = `${crypto.randomBytes(2).toString("hex").toUpperCase()}-${crypto
+        .randomBytes(2)
+        .toString("hex")
+        .toUpperCase()}`;
+      rawBackupCodes.push(code);
+
+      const hash = await bcrypt.hash(code, 10);
+      backupCodeHashes.push(hash);
+    }
+
+    // Hapus kode cadangan lama & simpan yang baru secara atomik
+    await prisma.$transaction([
+      prisma.backupCode.deleteMany({ where: { userId } }),
+      prisma.backupCode.createMany({
+        data: backupCodeHashes.map((codeHash) => ({
+          userId,
+          codeHash,
+        })),
+      }),
+    ]);
+
+    res.status(200).json({
+      message: "Backup Codes berhasil diperbarui!",
+      backupCodes: rawBackupCodes,
+    });
+  } catch (error) {
+    console.error("Generate Backup Codes Error:", error);
+    res.status(500).json({ error: "Gagal memperbarui Backup Codes." });
   }
 }

@@ -1,231 +1,305 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   ShieldAlert,
-  Key,
+  KeyRound,
   LogOut,
-  User,
+  RefreshCw,
   Copy,
   Check,
-  RefreshCw,
-  Lock,
+  User,
+  Mail,
+  Calendar,
+  AlertCircle,
 } from "lucide-react";
 
+interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  mfaEnabled: boolean;
+  createdAt: string;
+  backupCodesRemaining: number;
+  totalBackupCodes: number;
+}
+
 export default function DashboardPage() {
-  // Mock data user & status MFA (Nanti diintegrasikan dengan API / State Management)
-  const [user, setUser] = useState({
-    name: "Ichsanul Kamil",
-    email: "kamil@example.com",
-    mfaEnabled: true,
-  });
-
-  const [backupCodes, setBackupCodes] = useState<string[]>([
-    "A1B2-C3D4",
-    "E5F6-G7H8",
-    "I9J0-K1L2",
-    "M3N4-O5P6",
-    "Q7R8-S9T0",
-    "U1V2-W3X4",
-  ]);
-
-  const [showBackupModal, setShowBackupModal] = useState(false);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const router = useRouter();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [newBackupCodes, setNewBackupCodes] = useState<string[]>([]);
+  const [showModal, setShowModal] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handleCopyCode = (code: string, index: number) => {
-    navigator.clipboard.writeText(code);
+  const fetchProfile = async () => {
+    const token = localStorage.getItem("accessToken");
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      const res = await fetch("http://localhost:5000/api/user/profile", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!res.ok) {
+        throw new Error("Sesi tidak valid, silakan login kembali.");
+      }
+
+      const data = await res.json();
+      setUser(data.user);
+    } catch (err) {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("user");
+      router.push("/login");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+  }, [router]);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    router.push("/login");
+  };
+
+  const handleRegenerateBackupCodes = async () => {
+    setIsRegenerating(true);
+    setErrorMessage("");
+    const token = localStorage.getItem("accessToken");
+
+    try {
+      const res = await fetch(
+        "http://localhost:5000/api/mfa/generate-backup-codes",
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      const data = await res.json();
+      if (!res.ok)
+        throw new Error(data.error || "Gagal memperbarui Backup Codes.");
+
+      setNewBackupCodes(data.backupCodes);
+      setShowModal(true);
+      fetchProfile(); // Refresh sisa backup codes
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Terjadi kesalahan.",
+      );
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
+  const copyToClipboard = (text: string, index: number) => {
+    navigator.clipboard.writeText(text);
     setCopiedIndex(index);
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
-  const handleRegenerateCodes = async () => {
-    setIsRegenerating(true);
-    // TODO: Panggil API Backend /api/mfa/generate-backup-codes
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setBackupCodes([
-      "99AA-88BB",
-      "77CC-66DD",
-      "55EE-44FF",
-      "33GG-22HH",
-      "11II-00JJ",
-      "99KK-88LL",
-    ]);
-    setIsRegenerating(false);
-  };
-
-  const handleLogout = () => {
-    // TODO: Clear Session/JWT Token
-    window.location.href = "/login";
-  };
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
+        Memuat data akun...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground p-4 md:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header Dashboard */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-card border border-border rounded-xl shadow-sm">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-secondary text-secondary-foreground rounded-full">
-              <User size={28} />
+        <div className="flex items-center justify-between bg-card border border-border p-6 rounded-xl shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-primary text-primary-foreground rounded-xl">
+              <ShieldCheck size={28} />
             </div>
             <div>
-              <h1 className="text-xl font-bold">{user.name}</h1>
-              <p className="text-sm text-muted-foreground">{user.email}</p>
+              <h1 className="text-xl font-bold tracking-tight">
+                SecureAuth Dashboard
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Pusat kontrol autentikasi dan keamanan akun Anda.
+              </p>
             </div>
           </div>
 
           <button
             onClick={handleLogout}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium rounded-lg text-sm transition-colors"
+            className="flex items-center gap-2 px-3 py-2 bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive hover:text-white transition-all text-xs font-semibold rounded-lg"
           >
-            <LogOut size={16} /> Keluar
+            <LogOut size={14} /> Keluar
           </button>
-        </header>
-
-        {/* Section Status Keamanan */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Kartu Status MFA */}
-          <div className="p-6 bg-card border border-border rounded-xl shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Keamanan Akun
-              </span>
-              {user.mfaEnabled ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-500/20">
-                  <ShieldCheck size={14} /> MFA Aktif
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-full border border-amber-500/20">
-                  <ShieldAlert size={14} /> Nonaktif
-                </span>
-              )}
-            </div>
-
-            <div>
-              <h2 className="text-lg font-bold">
-                Autentikasi Dua Langkah (MFA)
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                {user.mfaEnabled
-                  ? "Akun Anda dilindungi dengan TOTP Authenticator."
-                  : "Aktifkan MFA untuk memberikan lapisan keamanan tambahan pada akun Anda."}
-              </p>
-            </div>
-
-            <div className="pt-2">
-              {user.mfaEnabled ? (
-                <button
-                  onClick={() => setUser({ ...user, mfaEnabled: false })}
-                  className="w-full py-2 px-4 bg-secondary text-secondary-foreground hover:opacity-80 font-medium text-sm rounded-lg transition-all"
-                >
-                  Nonaktifkan MFA
-                </button>
-              ) : (
-                <Link
-                  href="/mfa/setup"
-                  className="w-full inline-flex items-center justify-center py-2 px-4 bg-primary text-primary-foreground hover:opacity-90 font-medium text-sm rounded-lg transition-all"
-                >
-                  Setup MFA Sekarang
-                </Link>
-              )}
-            </div>
-          </div>
-
-          {/* Kartu Backup Codes */}
-          <div className="p-6 bg-card border border-border rounded-xl shadow-sm space-y-4 flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Pemulihan Darurat
-                </span>
-                <Key size={18} className="text-muted-foreground" />
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold">Backup Codes</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Gunakan kode cadangan jika Anda kehilangan akses ke aplikasi
-                  authenticator.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                disabled={!user.mfaEnabled}
-                onClick={() => setShowBackupModal(true)}
-                className="w-full py-2 px-4 bg-secondary text-secondary-foreground hover:opacity-80 disabled:opacity-50 font-medium text-sm rounded-lg transition-all flex items-center justify-center gap-2"
-              >
-                <Lock size={16} /> Lihat Backup Codes
-              </button>
-            </div>
-          </div>
         </div>
 
-        {/* MODAL BACKUP CODES */}
-        {showBackupModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-card border border-border rounded-xl shadow-2xl p-6 space-y-6">
-              <div className="space-y-2 text-center">
-                <div className="inline-flex p-3 bg-secondary text-secondary-foreground rounded-full">
-                  <Key size={24} />
+        {errorMessage && (
+          <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-lg flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {/* Informasi Profil & Keamanan */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Card Profil User */}
+          <div className="bg-card border border-border p-6 rounded-xl space-y-4 shadow-sm">
+            <h2 className="text-sm font-semibold border-b border-border pb-3">
+              Detail Profil Akun
+            </h2>
+
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center gap-3">
+                <User size={16} className="text-muted-foreground" />
+                <div>
+                  <span className="text-muted-foreground block text-[10px]">
+                    Nama Lengkap
+                  </span>
+                  <span className="font-semibold">{user?.name}</span>
                 </div>
-                <h3 className="text-xl font-bold">Backup Codes Anda</h3>
-                <p className="text-xs text-muted-foreground">
-                  Simpan kode-kode ini di tempat yang aman. Setiap kode hanya
-                  dapat digunakan 1 kali.
-                </p>
               </div>
 
-              {/* Grid Kode Cadangan */}
-              <div className="grid grid-cols-2 gap-2 p-3 bg-muted rounded-lg font-mono text-sm">
-                {backupCodes.map((code, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between p-2 bg-background border border-border rounded"
-                  >
-                    <span>{code}</span>
-                    <button
-                      onClick={() => handleCopyCode(code, idx)}
-                      className="text-muted-foreground hover:text-foreground p-1"
-                    >
-                      {copiedIndex === idx ? (
-                        <Check size={14} className="text-emerald-500" />
-                      ) : (
-                        <Copy size={14} />
-                      )}
-                    </button>
+              <div className="flex items-center gap-3">
+                <Mail size={16} className="text-muted-foreground" />
+                <div>
+                  <span className="text-muted-foreground block text-[10px]">
+                    Alamat Email
+                  </span>
+                  <span className="font-semibold">{user?.email}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Calendar size={16} className="text-muted-foreground" />
+                <div>
+                  <span className="text-muted-foreground block text-[10px]">
+                    Terdaftar Pada
+                  </span>
+                  <span className="font-semibold">
+                    {user?.createdAt
+                      ? new Date(user.createdAt).toLocaleDateString("id-ID")
+                      : "-"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Card Status Keamanan MFA */}
+          <div className="bg-card border border-border p-6 rounded-xl space-y-4 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <h2 className="text-sm font-semibold">
+                  Status Two-Factor Auth (MFA)
+                </h2>
+                {user?.mfaEnabled ? (
+                  <span className="px-2 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px] font-semibold rounded-full flex items-center gap-1">
+                    <ShieldCheck size={12} /> Aktif (TOTP)
+                  </span>
+                ) : (
+                  <span className="px-2 py-1 bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[10px] font-semibold rounded-full flex items-center gap-1">
+                    <ShieldAlert size={12} /> Non-Aktif
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-muted-foreground mt-3">
+                {user?.mfaEnabled
+                  ? "Akun Anda dilindungi oleh aplikasi Authenticator (TOTP) & AES-256-GCM terenkripsi."
+                  : "Akun Anda belum menggunakan proteksi 2FA. Aktifkan sekarang untuk meningkatkan keamanan."}
+              </p>
+
+              {user?.mfaEnabled && (
+                <div className="mt-4 p-3 bg-muted rounded-lg text-xs space-y-1">
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">
+                      Sisa Backup Codes Aktif:
+                    </span>
+                    <span className="font-mono font-bold text-primary">
+                      {user.backupCodesRemaining} / {user.totalBackupCodes}
+                    </span>
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
+            </div>
 
-              {/* Actions Modal */}
-              <div className="space-y-2">
+            <div className="pt-4">
+              {user?.mfaEnabled ? (
                 <button
-                  onClick={handleRegenerateCodes}
+                  onClick={handleRegenerateBackupCodes}
                   disabled={isRegenerating}
-                  className="w-full py-2 px-4 bg-secondary text-secondary-foreground hover:opacity-80 disabled:opacity-50 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2"
+                  className="w-full py-2 bg-secondary text-secondary-foreground font-semibold text-xs rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
                 >
                   <RefreshCw
                     size={14}
                     className={isRegenerating ? "animate-spin" : ""}
                   />
-                  Generate Kode Baru
+                  {isRegenerating
+                    ? "Memperbarui..."
+                    : "Buat Ulang Backup Codes"}
                 </button>
-
+              ) : (
                 <button
-                  onClick={() => setShowBackupModal(false)}
-                  className="w-full py-2 px-4 bg-primary text-primary-foreground hover:opacity-90 text-sm font-medium rounded-lg transition-all"
+                  onClick={() => router.push("/mfa/setup")}
+                  className="w-full py-2 bg-primary text-primary-foreground font-semibold text-xs rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2"
                 >
-                  Tutup
+                  <KeyRound size={14} /> Aktifkan MFA Sekarang
                 </button>
-              </div>
+              )}
             </div>
           </div>
-        )}
+        </div>
       </div>
+
+      {/* Modal Tampilan Backup Codes Baru */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-card border border-border max-w-md w-full rounded-xl p-6 space-y-4 shadow-lg">
+            <div className="text-center space-y-1">
+              <h3 className="text-lg font-bold">Backup Codes Baru Anda</h3>
+              <p className="text-xs text-muted-foreground">
+                Kode cadangan lama telah ditarik. Simpan 6 kode baru ini di
+                tempat aman.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 p-3 bg-muted rounded-xl font-mono text-xs">
+              {newBackupCodes.map((code, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => copyToClipboard(code, idx)}
+                  className="p-2 bg-background border border-border rounded text-center cursor-pointer hover:border-primary transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <span>{code}</span>
+                  {copiedIndex === idx ? (
+                    <Check size={12} className="text-emerald-500" />
+                  ) : (
+                    <Copy size={12} className="text-muted-foreground" />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={() => setShowModal(false)}
+              className="w-full py-2 bg-primary text-primary-foreground font-semibold text-xs rounded-lg hover:opacity-90 transition-all"
+            >
+              Saya Sudah Menyimpannya
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
