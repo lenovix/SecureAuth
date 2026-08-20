@@ -15,6 +15,7 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "lucide-react";
+import LoadingScreen from "@/components/LoadingScreen";
 
 export default function MFASetupPage() {
   const router = useRouter();
@@ -106,11 +107,7 @@ export default function MFASetupPage() {
   };
 
   if (isCheckingSession) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
-        Mengecek sesi...
-      </div>
-    );
+    return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (

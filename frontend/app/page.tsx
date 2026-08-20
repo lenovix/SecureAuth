@@ -15,6 +15,7 @@ import {
   Globe,
   Heart,
 } from "lucide-react";
+import LoadingScreen from "@/components/LoadingScreen";
 
 export default function HomePage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -25,16 +26,14 @@ export default function HomePage() {
     if (token) {
       setIsLoggedIn(true);
     }
-    setIsChecking(false);
+    setTimeout(() => {
+      setIsChecking(false);
+    }, 150);
   }, []);
 
   // Tampilkan loading hanya saat proses verifikasi token awal berjalan
   if (isChecking) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
-        Mengecek sesi...
-      </div>
-    );
+    return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (

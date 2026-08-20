@@ -10,6 +10,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import Link from "next/link";
+import LoadingScreen from "@/components/LoadingScreen";
 
 export default function MFAVerifyPage() {
   const router = useRouter();
@@ -113,11 +114,7 @@ export default function MFAVerifyPage() {
   };
 
   if (isCheckingSession) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
-        Mengecek sesi...
-      </div>
-    );
+    return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (

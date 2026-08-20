@@ -18,6 +18,7 @@ import {
   Home,
 } from "lucide-react";
 import Link from "next/link";
+import LoadingScreen from "@/components/LoadingScreen";
 
 interface UserProfile {
   id: string;
@@ -166,11 +167,7 @@ export default function DashboardPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
-        Memuat data akun...
-      </div>
-    );
+    return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (

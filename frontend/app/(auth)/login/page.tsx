@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Home,
 } from "lucide-react";
+import LoadingScreen from "@/components/LoadingScreen";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -74,11 +75,7 @@ export default function LoginPage() {
 
   // Hindari flicker tampilan login saat sedang mengecek session
   if (isCheckingSession) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
-        Mengecek sesi...
-      </div>
-    );
+    return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (
