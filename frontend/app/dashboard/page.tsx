@@ -36,6 +36,9 @@ export default function DashboardPage() {
   const [showModal, setShowModal] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [showDisableModal, setShowDisableModal] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isDisabling, setIsDisabling] = useState(false);
 
   const fetchProfile = async () => {
     const token = localStorage.getItem("accessToken");
@@ -126,6 +129,38 @@ export default function DashboardPage() {
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
+  };
+
+  const handleDisableMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsDisabling(true);
+    setErrorMessage("");
+
+    const token = localStorage.getItem("accessToken");
+
+    try {
+      const res = await fetch("http://localhost:5000/api/mfa/disable", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ password: confirmPassword }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menonaktifkan MFA.");
+
+      setShowDisableModal(false);
+      setConfirmPassword("");
+      fetchProfile(); // Refresh status MFA di dashboard
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Terjadi kesalahan.",
+      );
+    } finally {
+      setIsDisabling(false);
+    }
   };
 
   if (isLoading) {
@@ -253,21 +288,33 @@ export default function DashboardPage() {
               )}
             </div>
 
-            <div className="pt-4">
+            <div className="pt-4 flex items-center gap-2">
               {user?.mfaEnabled ? (
-                <button
-                  onClick={handleRegenerateBackupCodes}
-                  disabled={isRegenerating}
-                  className="w-full py-2 bg-secondary text-secondary-foreground font-semibold text-xs rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
-                >
-                  <RefreshCw
-                    size={14}
-                    className={isRegenerating ? "animate-spin" : ""}
-                  />
-                  {isRegenerating
-                    ? "Memperbarui..."
-                    : "Buat Ulang Backup Codes"}
-                </button>
+                <>
+                  <button
+                    onClick={handleRegenerateBackupCodes}
+                    disabled={isRegenerating}
+                    className="flex-1 py-2 bg-secondary text-secondary-foreground font-semibold text-xs rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 border border-border"
+                  >
+                    <RefreshCw
+                      size={14}
+                      className={isRegenerating ? "animate-spin" : ""}
+                    />
+                    {isRegenerating
+                      ? "Memperbarui..."
+                      : "Buat Ulang Backup Codes"}
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setErrorMessage("");
+                      setShowDisableModal(true);
+                    }}
+                    className="py-2 px-3 bg-destructive/10 text-destructive border border-destructive/20 font-semibold text-xs rounded-lg hover:bg-destructive hover:text-white transition-all flex items-center justify-center gap-1"
+                  >
+                    Nonaktifkan MFA
+                  </button>
+                </>
               ) : (
                 <button
                   onClick={() => router.push("/mfa/setup")}
@@ -338,6 +385,60 @@ export default function DashboardPage() {
             >
               Saya Sudah Menyimpannya
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Disable MFA */}
+      {showDisableModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-card border border-border max-w-md w-full rounded-xl p-6 space-y-4 shadow-lg">
+            <div className="text-center space-y-1">
+              <h3 className="text-lg font-bold text-destructive">
+                Nonaktifkan Two-Factor Auth?
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Tindakan ini akan menghapus rahasia TOTP dan seluruh Backup
+                Codes Anda. Masukkan password Anda untuk konfirmasi.
+              </p>
+            </div>
+
+            <form onSubmit={handleDisableMfa} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">
+                  Password Konfirmasi
+                </label>
+                <input
+                  type="password"
+                  required
+                  placeholder="Masukkan password akun Anda"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-xs outline-none focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDisableModal(false);
+                    setConfirmPassword("");
+                  }}
+                  className="flex-1 py-2 bg-secondary text-secondary-foreground font-semibold text-xs rounded-lg hover:opacity-90 transition-all"
+                >
+                  Batal
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isDisabling || !confirmPassword}
+                  className="flex-1 py-2 bg-destructive text-white font-semibold text-xs rounded-lg hover:opacity-90 disabled:opacity-50 transition-all"
+                >
+                  {isDisabling ? "Proses..." : "Ya, Nonaktifkan"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

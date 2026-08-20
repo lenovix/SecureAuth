@@ -396,3 +396,67 @@ export async function generateBackupCodesHandler(
     res.status(500).json({ error: "Gagal memperbarui Backup Codes." });
   }
 }
+
+/**
+ * POST /api/mfa/disable
+ * Menonaktifkan MFA pengguna setelah memverifikasi password
+ */
+export async function disableMfaHandler(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  try {
+    const userId = req.user?.userId;
+    const { password } = req.body;
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    if (!password) {
+      res.status(400).json({ error: "Password wajib diisi untuk konfirmasi." });
+      return;
+    }
+
+    // 1. Ambil data user & password hash
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true, mfaEnabled: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "User tidak ditemukan." });
+      return;
+    }
+
+    if (!user.mfaEnabled) {
+      res.status(400).json({ error: "MFA sudah dalam status non-aktif." });
+      return;
+    }
+
+    // 2. Verifikasi konfirmasi Password
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    if (!isPasswordValid) {
+      res.status(400).json({ error: "Password yang Anda masukkan salah." });
+      return;
+    }
+
+    // 3. Hapus MFA Secret & Backup Codes, lalu update mfaEnabled = false
+    await prisma.$transaction([
+      prisma.mfaSecret.deleteMany({ where: { userId } }),
+      prisma.backupCode.deleteMany({ where: { userId } }),
+      prisma.user.update({
+        where: { id: userId },
+        data: { mfaEnabled: false },
+      }),
+    ]);
+
+    res.status(200).json({
+      message: "MFA berhasil dinonaktifkan.",
+    });
+  } catch (error) {
+    console.error("Disable MFA Error:", error);
+    res.status(500).json({ error: "Gagal menonaktifkan MFA." });
+  }
+}

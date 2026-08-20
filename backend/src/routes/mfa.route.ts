@@ -5,6 +5,7 @@ import {
   verifyLoginMfaHandler,
   verifyBackupCodeHandler,
   generateBackupCodesHandler,
+  disableMfaHandler,
 } from "../controllers/mfa.controller";
 import { authenticateToken } from "../middlewares/auth.middleware";
 
@@ -22,5 +23,6 @@ router.post(
   authenticateToken,
   generateBackupCodesHandler,
 );
+router.post("/disable", authenticateToken, disableMfaHandler);
 
 export default router;
