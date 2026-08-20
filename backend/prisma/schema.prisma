@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  mfaEnabled   Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  mfaSecret    MfaSecret?
+  backupCodes  BackupCode[]
+
+  @@map("users")
+}
+
+model MfaSecret {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  encryptedSecret String   // Secret TOTP yang dienkripsi AES-256
+  iv              String   // Initialization Vector untuk AES-256-GCM
+  authTag         String   // Authentication Tag untuk AES-256-GCM
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mfa_secrets")
+}
+
+model BackupCode {
+  id        String   @id @default(uuid())
+  userId    String
+  codeHash  String   // Hash dari kode cadangan (Bcrypt)
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("backup_codes")
+}

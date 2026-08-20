@@ -1,0 +1,24 @@
+services:
+  # Service Database PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: secureauth_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: secureauth_user
+      POSTGRES_PASSWORD: secureauth_password
+      POSTGRES_DB: secureauth_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - secureauth_network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  secureauth_network:
+    driver: bridge
