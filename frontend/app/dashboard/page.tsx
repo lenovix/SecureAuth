@@ -14,6 +14,7 @@ import {
   Mail,
   Calendar,
   AlertCircle,
+  Download,
 } from "lucide-react";
 
 interface UserProfile {
@@ -107,6 +108,24 @@ export default function DashboardPage() {
     navigator.clipboard.writeText(text);
     setCopiedIndex(index);
     setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  const downloadBackupCodes = () => {
+    const content =
+      `=====================================\nSECUREAUTH - BACKUP CODES\n=====================================\n\n` +
+      `Simpan kode cadangan ini di tempat yang aman.\n` +
+      `Setiap kode hanya dapat digunakan 1 kali untuk login.\n\n` +
+      newBackupCodes.map((code, index) => `${index + 1}. ${code}`).join("\n") +
+      `\n\nTanggal Dibuat: ${new Date().toLocaleString("id-ID")}\n` +
+      `=====================================`;
+
+    const element = document.createElement("a");
+    const file = new Blob([content], { type: "text/plain;charset=utf-8" });
+    element.href = URL.createObjectURL(file);
+    element.download = `backup-codes-${Date.now()}.txt`;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
   };
 
   if (isLoading) {
@@ -289,6 +308,28 @@ export default function DashboardPage() {
                   )}
                 </div>
               ))}
+            </div>
+
+            {/* Action Buttons: Download TXT & Copy All */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={downloadBackupCodes}
+                className="flex-1 py-2 bg-secondary text-secondary-foreground font-semibold text-xs rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-1.5 border border-border"
+              >
+                <Download size={14} /> Simpan ke TXT
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(newBackupCodes.join("\n"));
+                  alert("Semua kode berhasil disalin!");
+                }}
+                className="flex-1 py-2 bg-secondary text-secondary-foreground font-semibold text-xs rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-1.5 border border-border"
+              >
+                <Copy size={14} /> Salin Semua
+              </button>
             </div>
 
             <button
