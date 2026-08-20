@@ -149,16 +149,19 @@ export default function MFASetupPage() {
                 </div>
 
                 {/* Secret Key Fallback */}
-                <div className="space-y-1 text-center">
-                  <span className="text-[10px] uppercase font-semibold text-muted-foreground">
+                <div className="space-y-1.5 text-center">
+                  <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
                     Atau Masukkan Kunci Manual:
                   </span>
-                  <div className="flex items-center justify-center gap-2 font-mono text-xs bg-muted p-2 rounded-lg">
-                    <span className="tracking-widest">{secret}</span>
+                  <div className="flex items-center justify-between gap-2 font-mono text-xs bg-muted p-2 rounded-lg max-w-xs mx-auto border border-border">
+                    <span className="tracking-wider truncate select-all px-1 font-semibold text-foreground">
+                      {secret}
+                    </span>
                     <button
                       type="button"
                       onClick={() => copyToClipboard(secret)}
-                      className="p-1 hover:text-primary transition-colors"
+                      className="p-1 hover:text-primary transition-colors shrink-0 text-muted-foreground"
+                      title="Salin Kunci Manual"
                     >
                       {copiedSecret ? (
                         <Check size={14} className="text-emerald-500" />
