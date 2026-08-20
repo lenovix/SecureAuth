@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { OTPInput, SlotProps } from "input-otp";
 import { cn } from "@/lib/utils";
 

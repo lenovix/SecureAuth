@@ -11,6 +11,7 @@ import {
   AlertCircle,
   ArrowRight,
   Home,
+  Loader2,
 } from "lucide-react";
 import LoadingScreen from "@/components/LoadingScreen";
 
@@ -26,7 +27,6 @@ export default function RegisterPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
-  // Auto-redirect jika sudah ada session login
   useEffect(() => {
     const token = localStorage.getItem("accessToken");
     if (token) {
@@ -54,7 +54,6 @@ export default function RegisterPage() {
         throw new Error(data.error || "Gagal melakukan registrasi.");
       }
 
-      // Simpan Access Token ke LocalStorage & redirect ke Dashboard
       localStorage.setItem("accessToken", data.accessToken);
       localStorage.setItem("user", JSON.stringify(data.user));
 
@@ -68,91 +67,97 @@ export default function RegisterPage() {
     }
   };
 
-  // Hindari flicker tampilan register saat sedang mengecek session
   if (isCheckingSession) {
     return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
-        <div className="text-center space-y-2">
+    <div className="h-screen w-full bg-background text-foreground px-4 py-6 flex items-center justify-center overflow-hidden selection:bg-primary/20">
+      <div className="w-full max-w-sm bg-card/60 backdrop-blur-sm border border-border/70 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
+        {/* Header & Logo */}
+        <div className="text-center space-y-1.5">
           <Link
             href="/"
-            className="group relative p-3 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md"
-            title="Kembali ke Beranda"
+            className="group relative p-2.5 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md hover:shadow-primary/20"
+            title="Return to Home"
           >
             <ShieldCheck
-              size={28}
+              size={24}
               className="transition-all duration-300 ease-in-out group-hover:opacity-0 group-hover:scale-75 group-hover:-rotate-12"
             />
             <Home
-              size={28}
+              size={24}
               className="absolute transition-all duration-300 ease-in-out opacity-0 scale-75 rotate-12 group-hover:opacity-100 group-hover:scale-100 group-hover:rotate-0"
             />
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Buat Akun SecureAuth
-          </h1>
+          <h1 className="text-lg font-bold tracking-tight">Create Account</h1>
           <p className="text-xs text-muted-foreground">
-            Daftarkan akun baru untuk menguji integrasi autentikasi MFA.
+            Register a new account to experience secure MFA integration.
           </p>
         </div>
 
+        {/* Error Message Alert */}
         {errorMessage && (
-          <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-lg flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
+          <div className="p-2.5 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-xl flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Nama Lengkap</label>
+        {/* Registration Form */}
+        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+          <div className="space-y-1">
+            <label className="font-semibold text-foreground/90 block">
+              Full Name
+            </label>
             <div className="relative">
               <User
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
               />
               <input
                 type="text"
                 required
-                placeholder="Ichsanul Kamil"
+                placeholder="John Doe"
                 value={formData.name}
                 onChange={(e) =>
                   setFormData({ ...formData, name: e.target.value })
                 }
-                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+                className="w-full pl-9 pr-3 py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors text-xs"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Alamat Email</label>
+          <div className="space-y-1">
+            <label className="font-semibold text-foreground/90 block">
+              Email Address
+            </label>
             <div className="relative">
               <Mail
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
               />
               <input
                 type="email"
                 required
-                placeholder="nama@email.com"
+                placeholder="name@example.com"
                 value={formData.email}
                 onChange={(e) =>
                   setFormData({ ...formData, email: e.target.value })
                 }
-                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+                className="w-full pl-9 pr-3 py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors text-xs"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Password</label>
+          <div className="space-y-1">
+            <label className="font-semibold text-foreground/90 block">
+              Password
+            </label>
             <div className="relative">
               <Lock
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
               />
               <input
                 type="password"
@@ -162,7 +167,7 @@ export default function RegisterPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, password: e.target.value })
                 }
-                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+                className="w-full pl-9 pr-3 py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors text-xs"
               />
             </div>
           </div>
@@ -170,20 +175,29 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+            className="w-full py-2 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer text-xs mt-1"
           >
-            {isLoading ? "Memproses..." : "Daftar Sekarang"}
-            {!isLoading && <ArrowRight size={16} />}
+            {isLoading ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Creating Account...
+              </>
+            ) : (
+              <>
+                Register Now
+                <ArrowRight size={14} />
+              </>
+            )}
           </button>
         </form>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Sudah punya akun?{" "}
+        <p className="text-center text-xs text-muted-foreground pt-1">
+          Already have an account?{" "}
           <Link
             href="/login"
             className="text-primary hover:underline font-semibold"
           >
-            Masuk di sini
+            Sign in here
           </Link>
         </p>
       </div>

@@ -10,6 +10,7 @@ import {
   AlertCircle,
   ArrowRight,
   Home,
+  Loader2,
 } from "lucide-react";
 import LoadingScreen from "@/components/LoadingScreen";
 
@@ -24,7 +25,6 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
-  // Auto-redirect jika sudah ada session login
   useEffect(() => {
     const token = localStorage.getItem("accessToken");
     if (token) {
@@ -52,14 +52,12 @@ export default function LoginPage() {
         throw new Error(data.error || "Gagal melakukan login.");
       }
 
-      // Skenario 1: MFA Aktif
       if (data.mfaRequired) {
         sessionStorage.setItem("tempToken", data.tempToken);
         router.push("/mfa/verify");
         return;
       }
 
-      // Skenario 2: MFA Tidak Aktif
       localStorage.setItem("accessToken", data.accessToken);
       localStorage.setItem("user", JSON.stringify(data.user));
 
@@ -73,71 +71,77 @@ export default function LoginPage() {
     }
   };
 
-  // Hindari flicker tampilan login saat sedang mengecek session
   if (isCheckingSession) {
     return <LoadingScreen message="Mengecek sesi login..." />;
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
+    <div className="h-screen w-full bg-background text-foreground px-4 py-6 flex items-center justify-center overflow-hidden selection:bg-primary/20">
+      <div className="w-full max-w-sm bg-card/60 backdrop-blur-sm border border-border/70 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs">
+        {/* Header & Logo */}
         <div className="text-center space-y-2">
           <Link
             href="/"
-            className="group relative p-3 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md"
-            title="Kembali ke Beranda"
+            className="group relative p-2.5 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md hover:shadow-primary/20"
+            title="Return to Home"
           >
             <ShieldCheck
-              size={28}
+              size={24}
               className="transition-all duration-300 ease-in-out group-hover:opacity-0 group-hover:scale-75 group-hover:-rotate-12"
             />
             <Home
-              size={28}
+              size={24}
               className="absolute transition-all duration-300 ease-in-out opacity-0 scale-75 rotate-12 group-hover:opacity-100 group-hover:scale-100 group-hover:rotate-0"
             />
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Selamat Datang Kembali
-          </h1>
+          <h1 className="text-lg font-bold tracking-tight">Welcome Back</h1>
           <p className="text-xs text-muted-foreground">
-            Masukkan kredensial Anda untuk mengakses sistem SecureAuth.
+            Enter your credentials to access the SecureAuth system.
           </p>
         </div>
 
+        {/* Error Message Alert */}
         {errorMessage && (
-          <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-lg flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
+          <div className="p-2.5 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-xl flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Alamat Email</label>
+        {/* Login Form */}
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          <div className="space-y-1">
+            <label className="font-semibold text-foreground/90 block">
+              Email Address
+            </label>
             <div className="relative">
               <Mail
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
               />
               <input
                 type="email"
                 required
-                placeholder="nama@email.com"
+                placeholder="name@example.com"
                 value={formData.email}
                 onChange={(e) =>
                   setFormData({ ...formData, email: e.target.value })
                 }
-                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+                className="w-full pl-9 pr-3 py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors text-xs"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Password</label>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <label className="font-semibold text-foreground/90 block">
+                Password
+              </label>
+            </div>
             <div className="relative">
               <Lock
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
               />
               <input
                 type="password"
@@ -147,7 +151,7 @@ export default function LoginPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, password: e.target.value })
                 }
-                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+                className="w-full pl-9 pr-3 py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors text-xs"
               />
             </div>
           </div>
@@ -155,20 +159,29 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+            className="w-full py-2 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer text-xs mt-1"
           >
-            {isLoading ? "Memproses..." : "Masuk"}
-            {!isLoading && <ArrowRight size={16} />}
+            {isLoading ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Processing...
+              </>
+            ) : (
+              <>
+                Sign In
+                <ArrowRight size={14} />
+              </>
+            )}
           </button>
         </form>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Belum punya akun?{" "}
+        <p className="text-center text-xs text-muted-foreground pt-1">
+          Don&apos;t have an account?{" "}
           <Link
             href="/register"
             className="text-primary hover:underline font-semibold"
           >
-            Daftar di sini
+            Sign up here
           </Link>
         </p>
       </div>

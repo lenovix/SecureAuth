@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowLeft,
+  Loader2,
 } from "lucide-react";
 import Link from "next/link";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -24,17 +25,14 @@ export default function MFAVerifyPage() {
 
   useEffect(() => {
     const accessToken = localStorage.getItem("accessToken");
-    // Cek tempToken di localStorage atau sessionStorage
     const storedTempToken =
       localStorage.getItem("tempToken") || sessionStorage.getItem("tempToken");
 
-    // 1. Jika sudah punya accessToken (sudah login penuh), langsung ke Dashboard
     if (accessToken) {
       router.replace("/dashboard");
       return;
     }
 
-    // 2. Jika tidak ada tempToken (belum isi password di /login), kembalikan ke /login
     if (!storedTempToken) {
       router.replace("/login");
       return;
@@ -44,13 +42,11 @@ export default function MFAVerifyPage() {
     setIsCheckingSession(false);
   }, [router]);
 
-  // Hapus Temp Token dari storage
   const clearTempToken = () => {
     localStorage.removeItem("tempToken");
     sessionStorage.removeItem("tempToken");
   };
 
-  // Handle Verifikasi TOTP Code 6-Digit
   const handleVerifyTotp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
@@ -66,7 +62,6 @@ export default function MFAVerifyPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal memverifikasi kode.");
 
-      // Simpan Access Token & hapus Temp Token
       localStorage.setItem("accessToken", data.accessToken);
       localStorage.setItem("user", JSON.stringify(data.user));
       clearTempToken();
@@ -81,7 +76,6 @@ export default function MFAVerifyPage() {
     }
   };
 
-  // Handle Verifikasi Backup Code
   const handleVerifyBackup = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
@@ -98,7 +92,6 @@ export default function MFAVerifyPage() {
       if (!res.ok)
         throw new Error(data.error || "Gagal memverifikasi Backup Code.");
 
-      // Simpan Access Token & hapus Temp Token
       localStorage.setItem("accessToken", data.accessToken);
       localStorage.setItem("user", JSON.stringify(data.user));
       clearTempToken();
@@ -118,49 +111,51 @@ export default function MFAVerifyPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
-        <div className="text-center space-y-2">
+    <div className="h-screen w-full bg-background text-foreground px-4 py-6 flex items-center justify-center overflow-hidden selection:bg-primary/20">
+      <div className="w-full max-w-sm bg-card/60 backdrop-blur-sm border border-border/70 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
+        {/* Header & Mode Icon */}
+        <div className="text-center space-y-1.5">
           <Link
             href="/login"
-            className="group relative p-3 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md mb-1"
-            title="Kembali ke Beranda"
+            className="group relative p-2.5 bg-primary text-primary-foreground rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-md hover:shadow-primary/20"
+            title="Return to Login"
           >
             <div className="transition-all duration-300 ease-in-out group-hover:opacity-0 group-hover:scale-75 group-hover:-rotate-12">
               {useBackupCode ? (
-                <KeyRound size={28} />
+                <KeyRound size={22} />
               ) : (
-                <ShieldCheck size={28} />
+                <ShieldCheck size={22} />
               )}
             </div>
             <ArrowLeft
-              size={28}
+              size={22}
               className="absolute transition-all duration-300 ease-in-out opacity-0 scale-75 rotate-12 group-hover:opacity-100 group-hover:scale-100 group-hover:rotate-0"
             />
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {useBackupCode ? "Gunakan Backup Code" : "Verifikasi Dua Langkah"}
+          <h1 className="text-base sm:text-lg font-bold tracking-tight">
+            {useBackupCode ? "Use Backup Code" : "Two-Factor Verification"}
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {useBackupCode
-              ? "Masukkan salah satu kode cadangan yang telah Anda simpan sebelumnya."
-              : "Masukkan 6-digit kode dari aplikasi Authenticator Anda."}
+              ? "Enter one of your previously saved backup codes."
+              : "Enter the 6-digit code from your authenticator app."}
           </p>
         </div>
 
+        {/* Error Message Alert */}
         {errorMessage && (
-          <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-lg flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
+          <div className="p-2.5 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-xl flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {!useBackupCode ? (
-          /* Form Kode TOTP 6-Digit */
-          <form onSubmit={handleVerifyTotp} className="space-y-4">
+          /* Form 6-Digit TOTP Code */
+          <form onSubmit={handleVerifyTotp} className="space-y-3 pt-1">
             <div className="space-y-1">
-              <label className="text-xs font-semibold">
-                Kode Verifikasi 6-Digit
+              <label className="text-xs font-semibold text-foreground/90 block">
+                6-Digit Verification Code
               </label>
               <input
                 type="text"
@@ -169,24 +164,33 @@ export default function MFAVerifyPage() {
                 placeholder="123456"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full text-center tracking-widest font-mono text-xl py-2.5 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+                className="w-full text-center tracking-widest font-mono text-lg py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLoading || code.length !== 6}
-              className="w-full py-2.5 bg-primary text-primary-foreground font-semibold text-sm rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+              className="w-full py-2 bg-primary text-primary-foreground font-semibold text-xs rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
-              {isLoading ? "Memverifikasi..." : "Verifikasi & Masuk"}
-              {!isLoading && <ArrowRight size={16} />}
+              {isLoading ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  Verify & Sign In
+                  <ArrowRight size={14} />
+                </>
+              )}
             </button>
           </form>
         ) : (
           /* Form Backup Code */
-          <form onSubmit={handleVerifyBackup} className="space-y-4">
+          <form onSubmit={handleVerifyBackup} className="space-y-3 pt-1">
             <div className="space-y-1">
-              <label className="text-xs font-semibold">
+              <label className="text-xs font-semibold text-foreground/90 block">
                 Backup Code (Format: XXXX-XXXX)
               </label>
               <input
@@ -195,37 +199,45 @@ export default function MFAVerifyPage() {
                 placeholder="A1B2-C3D4"
                 value={backupCode}
                 onChange={(e) => setBackupCode(e.target.value)}
-                className="w-full text-center tracking-widest font-mono text-base py-2.5 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors uppercase"
+                className="w-full text-center tracking-widest font-mono text-sm py-2 bg-background/80 border border-border/80 rounded-lg outline-none focus:border-primary transition-colors uppercase"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLoading || !backupCode.trim()}
-              className="w-full py-2.5 bg-primary text-primary-foreground font-semibold text-sm rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+              className="w-full py-2 bg-primary text-primary-foreground font-semibold text-xs rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
-              {isLoading ? "Memverifikasi..." : "Verifikasi Backup Code"}
-              {!isLoading && <ArrowRight size={16} />}
+              {isLoading ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  Verify Backup Code
+                  <ArrowRight size={14} />
+                </>
+              )}
             </button>
           </form>
         )}
 
-        {/* Switch Metode Verifikasi */}
-        <div className="pt-2 text-center">
+        <div className="pt-1 text-center">
           <button
             type="button"
             onClick={() => {
               setErrorMessage("");
               setUseBackupCode(!useBackupCode);
             }}
-            className="text-xs text-primary hover:underline font-semibold inline-flex items-center gap-1"
+            className="text-xs text-primary hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer transition-all"
           >
             {useBackupCode ? (
               <>
-                <ArrowLeft size={14} /> Kembalikan ke Kode Authenticator
+                <ArrowLeft size={13} /> Back to Authenticator Code
               </>
             ) : (
-              "Kehilangan akses HP? Gunakan Backup Code"
+              "Lost access to phone? Use Backup Code"
             )}
           </button>
         </div>
