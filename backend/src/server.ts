@@ -4,6 +4,7 @@ import helmet from "helmet";
 import dotenv from "dotenv";
 import { prisma } from "./lib/prisma";
 import authRoutes from "./routes/auth.route";
+import mfaRoutes from "./routes/mfa.route";
 
 dotenv.config();
 
@@ -16,6 +17,7 @@ app.use(express.json());
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/mfa", mfaRoutes);
 
 // Health Check & Test DB Connection
 app.get("/api/health", async (req: Request, res: Response) => {
