@@ -2,213 +2,140 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  ShieldCheck,
-  Lock,
-  Mail,
-  ArrowRight,
-  KeyRound,
-  AlertCircle,
-} from "lucide-react";
-import { MFAOtpInput } from "@/components/mfa-otp-input";
+import { useRouter } from "next/navigation";
+import { ShieldCheck, Mail, Lock, AlertCircle, ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
-  // Step 1: Input Email & Password
-  // Step 2: Input OTP 6-Digit MFA
-  const [step, setStep] = useState<1 | 2>(1);
+  const router = useRouter();
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+  });
 
-  // Form States
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Temp token dari backend setelah Step 1 berhasil (jika MFA aktif)
-  const [tempToken, setTempToken] = useState("");
-
-  // Submit Tahap 1: Validasi Email & Password
-  const handleLoginStep1 = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMessage("");
+    setIsLoading(true);
 
     try {
-      // TODO: Panggil API Backend /api/auth/login
-      // Contoh simulasi respon dari backend:
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const res = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
 
-      // Skenario Simulasi:
-      // Jika backend mendeteksi MFA aktif pada akun ini:
-      const requiresMfa = true;
+      const data = await res.json();
 
-      if (requiresMfa) {
-        setTempToken("mock_temp_jwt_token_123");
-        setStep(2); // Pindah ke Step 2 (Verifikasi MFA)
-      } else {
-        // Jika MFA tidak aktif, langsung login & redirect
-        alert("Login Berhasil! Mengarahkan ke Dashboard...");
-        window.location.href = "/dashboard";
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal melakukan login.");
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Email atau password salah.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
-  // Submit Tahap 2: Validasi Token TOTP
-  const handleVerifyMfa = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setErrorMessage("");
-
-    try {
-      // TODO: Panggil API Backend /api/auth/mfa-verify dengan { tempToken, otp }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      if (otp === "123456" || otp.length === 6) {
-        alert("Verifikasi MFA Berhasil!");
-        window.location.href = "/dashboard";
-      } else {
-        setErrorMessage("Kode MFA tidak valid atau telah kadaluarsa.");
+      // Skenario 1: MFA Aktif
+      if (data.mfaRequired) {
+        sessionStorage.setItem("tempToken", data.tempToken);
+        router.push("/mfa/verify");
+        return;
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Gagal memverifikasi kode MFA.");
+
+      // Skenario 2: MFA Tidak Aktif
+      localStorage.setItem("accessToken", data.accessToken);
+      localStorage.setItem("user", JSON.stringify(data.user));
+
+      router.push("/dashboard");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Terjadi kesalahan.",
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 text-foreground">
-      <div className="max-w-md w-full bg-card rounded-xl shadow-lg border border-border p-6 space-y-6">
-        {/* Header Icon & Title */}
+    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
+      <div className="w-full max-w-md bg-card border border-border rounded-xl p-6 md:p-8 space-y-6 shadow-sm">
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 bg-secondary text-secondary-foreground rounded-full mb-1">
-            {step === 1 ? (
-              <Lock size={28} />
-            ) : (
-              <KeyRound size={28} className="text-primary" />
-            )}
+          <div className="inline-flex p-3 bg-primary text-primary-foreground rounded-xl mb-2">
+            <ShieldCheck size={28} />
           </div>
-          <h1 className="text-2xl font-bold">
-            {step === 1 ? "Masuk ke SecureAuth" : "Verifikasi Dua Langkah"}
+          <h1 className="text-2xl font-bold tracking-tight">
+            Selamat Datang Kembali
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {step === 1
-              ? "Masukkan kredensial akun Anda untuk melanjutkan"
-              : "Buka aplikasi authenticator Anda dan masukkan 6 digit kode yang tampil."}
+          <p className="text-xs text-muted-foreground">
+            Masukkan kredensial Anda untuk mengakses sistem SecureAuth.
           </p>
         </div>
 
-        {/* Alert Error Message */}
         {errorMessage && (
-          <div className="flex items-center gap-2 p-3 bg-destructive/10 text-destructive text-sm rounded-lg border border-destructive/20">
-            <AlertCircle size={18} />
+          <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-lg flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* STEP 1: Form Login Email & Password */}
-        {step === 1 && (
-          <form onSubmit={handleLoginStep1} className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">
-                Email
-              </label>
-              <div className="relative">
-                <Mail
-                  size={18}
-                  className="absolute left-3 top-3 text-muted-foreground"
-                />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com"
-                  className="w-full pl-10 pr-3 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
+        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold">Alamat Email</label>
+            <div className="relative">
+              <Mail
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                type="email"
+                required
+                placeholder="nama@email.com"
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData({ ...formData, email: e.target.value })
+                }
+                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+              />
             </div>
+          </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">
-                Password
-              </label>
-              <div className="relative">
-                <Lock
-                  size={18}
-                  className="absolute left-3 top-3 text-muted-foreground"
-                />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-3 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold">Password</label>
+            <div className="relative">
+              <Lock
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                type="password"
+                required
+                placeholder="••••••••"
+                value={formData.password}
+                onChange={(e) =>
+                  setFormData({ ...formData, password: e.target.value })
+                }
+                className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg outline-none focus:border-primary transition-colors"
+              />
             </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 px-4 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 font-medium rounded-lg transition-all flex items-center justify-center gap-2"
-            >
-              {isLoading ? "Memproses..." : "Lanjutkan"}
-              <ArrowRight size={18} />
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+          >
+            {isLoading ? "Memproses..." : "Masuk"}
+            {!isLoading && <ArrowRight size={16} />}
+          </button>
+        </form>
 
-        {/* STEP 2: Input Kode OTP MFA */}
-        {step === 2 && (
-          <form onSubmit={handleVerifyMfa} className="space-y-6">
-            <div className="space-y-2 text-center">
-              <label className="text-sm font-medium text-foreground">
-                Kode Autentikasi (TOTP)
-              </label>
-              <MFAOtpInput value={otp} onChange={setOtp} />
-            </div>
-
-            <div className="space-y-3">
-              <button
-                type="submit"
-                disabled={otp.length !== 6 || isLoading}
-                className="w-full py-2.5 px-4 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 font-medium rounded-lg transition-all flex items-center justify-center gap-2"
-              >
-                {isLoading ? "Memverifikasi..." : "Verifikasi & Masuk"}
-                <ShieldCheck size={18} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStep(1);
-                  setOtp("");
-                  setErrorMessage("");
-                }}
-                className="w-full py-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                ← Kembali ke Login Email
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Footer Link */}
-        <div className="text-center text-xs text-muted-foreground pt-2 border-t border-border">
+        <p className="text-center text-xs text-muted-foreground">
           Belum punya akun?{" "}
           <Link
             href="/register"
-            className="text-primary font-semibold hover:underline"
+            className="text-primary hover:underline font-semibold"
           >
-            Daftar Sekarang
+            Daftar di sini
           </Link>
-        </div>
+        </p>
       </div>
     </div>
   );
